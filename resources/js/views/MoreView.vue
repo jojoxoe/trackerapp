@@ -43,6 +43,7 @@ const auth = useAuthStore()
 const showLogoutModal = ref(false)
 
 const menuItems = [
+  { to: '/assistant', icon: 'star', label: 'AI Coach' },
   { to: '/budgets', icon: 'wallet', label: 'Budgets' },
   { to: '/recurring', icon: 'repeat', label: 'Recurring Transactions' },
   { to: '/notifications', icon: 'bell', label: 'Notifications' },

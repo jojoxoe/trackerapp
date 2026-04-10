@@ -13,6 +13,7 @@
           <SidebarLink to="/budgets" icon="wallet" label="Budgets" />
           <SidebarLink to="/recurring" icon="repeat" label="Recurring" />
           <SidebarLink to="/analytics" icon="bar-chart" label="Analytics" />
+          <SidebarLink to="/assistant" icon="star" label="AI Coach" />
           <div class="pt-4 mt-4 border-t border-zinc-200 dark:border-zinc-800">
             <SidebarLink to="/notifications" icon="bell" label="Notifications" :badge="unreadCount" />
             <SidebarLink to="/settings" icon="settings" label="Settings" />
@@ -72,6 +73,8 @@
         <button @click="confirmLogout" class="px-4 py-2 text-sm font-medium text-white bg-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors">Sign Out</button>
       </template>
     </AppModal>
+
+    <ChatAssistantPanel />
   </div>
 </template>
 
@@ -83,6 +86,7 @@ import { useNotificationStore } from '../stores/notification'
 import { useDarkMode } from '../composables/useDarkMode'
 import SidebarLink from '../components/navigation/SidebarLink.vue'
 import BottomTab from '../components/navigation/BottomTab.vue'
+import ChatAssistantPanel from '../components/chat/ChatAssistantPanel.vue'
 import AppIcon from '../components/ui/AppIcon.vue'
 import AppModal from '../components/ui/AppModal.vue'
 
@@ -111,6 +115,7 @@ const pageTitles = {
   'recurring.create': 'New Recurring',
   'recurring.edit': 'Edit Recurring',
   analytics: 'Analytics',
+  assistant: 'AI Coach',
   notifications: 'Notifications',
   settings: 'Settings',
   activity: 'Activity Log',

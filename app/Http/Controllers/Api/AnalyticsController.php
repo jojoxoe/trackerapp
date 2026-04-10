@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,15 +61,41 @@ class AnalyticsController extends Controller
         $startDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $endDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth();
 
-        $data = Transaction::query()
-            ->where('user_id', $userId)
-            ->where('type', $type)
-            ->whereBetween('transaction_date', [$startDate, $endDate])
+        $directCategoryData = Transaction::query()
+            ->where('transactions.user_id', $userId)
+            ->where('transactions.type', $type)
+            ->whereBetween('transactions.transaction_date', [$startDate, $endDate])
+            ->whereNotNull('transactions.category_id')
             ->join('categories', 'transactions.category_id', '=', 'categories.id')
             ->select('categories.name', 'categories.color', 'categories.icon', DB::raw('SUM(transactions.amount) as total'))
             ->groupBy('categories.id', 'categories.name', 'categories.color', 'categories.icon')
-            ->orderByDesc('total')
             ->get();
+
+        $splitCategoryData = TransactionSplit::query()
+            ->join('transactions', 'transaction_splits.transaction_id', '=', 'transactions.id')
+            ->join('categories', 'transaction_splits.category_id', '=', 'categories.id')
+            ->where('transactions.user_id', $userId)
+            ->where('transactions.type', $type)
+            ->whereBetween('transactions.transaction_date', [$startDate, $endDate])
+            ->select('categories.name', 'categories.color', 'categories.icon', DB::raw('SUM(transaction_splits.amount) as total'))
+            ->groupBy('categories.id', 'categories.name', 'categories.color', 'categories.icon')
+            ->get();
+
+        $data = $directCategoryData
+            ->concat($splitCategoryData)
+            ->groupBy(fn ($row) => implode('|', [$row->name, $row->color, $row->icon]))
+            ->map(function ($group): array {
+                $first = $group->first();
+
+                return [
+                    'name' => $first->name,
+                    'color' => $first->color,
+                    'icon' => $first->icon,
+                    'total' => (float) $group->sum(fn ($row): float => (float) $row->total),
+                ];
+            })
+            ->sortByDesc('total')
+            ->values();
 
         return response()->json([
             'breakdown' => $data,

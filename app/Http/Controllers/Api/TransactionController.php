@@ -7,9 +7,11 @@ use App\Http\Requests\StoreTransactionRequest;
 use App\Http\Requests\UpdateTransactionRequest;
 use App\Http\Resources\TransactionResource;
 use App\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class TransactionController extends Controller
 {
@@ -17,9 +19,17 @@ class TransactionController extends Controller
     {
         $transactions = Transaction::query()
             ->where('user_id', $request->user()->id)
-            ->with(['category', 'paymentMethod'])
+            ->with(['category', 'paymentMethod', 'splits.category'])
             ->when($request->query('type'), fn ($q, $type) => $q->where('type', $type))
-            ->when($request->query('category_id'), fn ($q, $id) => $q->where('category_id', $id))
+            ->when($request->query('category_id'), function (Builder $query, $id): void {
+                $query->where(function (Builder $nestedQuery) use ($id): void {
+                    $nestedQuery
+                        ->where('transactions.category_id', $id)
+                        ->orWhereHas('splits', function (Builder $splitQuery) use ($id): void {
+                            $splitQuery->where('category_id', $id);
+                        });
+                });
+            })
             ->when($request->query('payment_method_id'), fn ($q, $id) => $q->where('payment_method_id', $id))
             ->dateBetween($request->query('date_from'), $request->query('date_to'))
             ->amountBetween(
@@ -36,10 +46,23 @@ class TransactionController extends Controller
 
     public function store(StoreTransactionRequest $request): JsonResponse
     {
-        $transaction = $request->user()->transactions()->create($request->validated());
+        $validated = $request->validated();
+        $splits = $validated['splits'] ?? [];
+        unset($validated['splits']);
+
+        if ($splits !== []) {
+            $validated['category_id'] = null;
+        }
+
+        $transaction = DB::transaction(function () use ($request, $validated, $splits): Transaction {
+            $transaction = $request->user()->transactions()->create($validated);
+            $this->syncSplits($transaction, $splits);
+
+            return $transaction;
+        });
 
         return response()->json([
-            'transaction' => new TransactionResource($transaction->load(['category', 'paymentMethod'])),
+            'transaction' => new TransactionResource($transaction->load(['category', 'paymentMethod', 'splits.category'])),
         ], 201);
     }
 
@@ -48,7 +71,7 @@ class TransactionController extends Controller
         $this->authorize('view', $transaction);
 
         return response()->json([
-            'transaction' => new TransactionResource($transaction->load(['category', 'paymentMethod'])),
+            'transaction' => new TransactionResource($transaction->load(['category', 'paymentMethod', 'splits.category'])),
         ]);
     }
 
@@ -56,10 +79,21 @@ class TransactionController extends Controller
     {
         $this->authorize('update', $transaction);
 
-        $transaction->update($request->validated());
+        $validated = $request->validated();
+        $splits = $validated['splits'] ?? [];
+        unset($validated['splits']);
+
+        if ($splits !== []) {
+            $validated['category_id'] = null;
+        }
+
+        DB::transaction(function () use ($transaction, $validated, $splits): void {
+            $transaction->update($validated);
+            $this->syncSplits($transaction, $splits);
+        });
 
         return response()->json([
-            'transaction' => new TransactionResource($transaction->fresh()->load(['category', 'paymentMethod'])),
+            'transaction' => new TransactionResource($transaction->fresh()->load(['category', 'paymentMethod', 'splits.category'])),
         ]);
     }
 
@@ -70,5 +104,20 @@ class TransactionController extends Controller
         $transaction->delete();
 
         return response()->json(null, 204);
+    }
+
+    /** @param array<int, array{category_id: int|string, amount: numeric-string|int|float}> $splits */
+    private function syncSplits(Transaction $transaction, array $splits): void
+    {
+        $transaction->splits()->delete();
+
+        if ($splits === []) {
+            return;
+        }
+
+        $transaction->splits()->createMany(collect($splits)->map(fn (array $split): array => [
+            'category_id' => $split['category_id'],
+            'amount' => $split['amount'],
+        ])->all());
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\TransactionResource;
 use App\Models\Budget;
 use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,15 +51,7 @@ class DashboardController extends Controller
         $totalBudgetSpent = 0;
 
         foreach ($activeBudgets as $budget) {
-            $categoryIds = $budget->categories->pluck('id');
-            $spent = Transaction::query()
-                ->where('user_id', $userId)
-                ->where('type', 'expense')
-                ->where('transaction_date', '>=', $budget->start_date)
-                ->when($budget->end_date, fn ($q) => $q->where('transaction_date', '<=', $budget->end_date))
-                ->when($categoryIds->isNotEmpty(), fn ($q) => $q->whereIn('category_id', $categoryIds))
-                ->sum('amount');
-            $totalBudgetSpent += $spent;
+            $totalBudgetSpent += $this->calculateBudgetSpent($budget, $userId);
         }
 
         return response()->json([
@@ -75,7 +68,7 @@ class DashboardController extends Controller
     {
         $transactions = Transaction::query()
             ->where('user_id', $request->user()->id)
-            ->with(['category', 'paymentMethod'])
+            ->with(['category', 'paymentMethod', 'splits.category'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('created_at')
             ->limit(10)
@@ -84,5 +77,33 @@ class DashboardController extends Controller
         return response()->json([
             'transactions' => TransactionResource::collection($transactions),
         ]);
+    }
+
+    private function calculateBudgetSpent(Budget $budget, int $userId): float
+    {
+        $categoryIds = $budget->categories->pluck('id');
+
+        $directSpent = Transaction::query()
+            ->where('user_id', $userId)
+            ->where('type', 'expense')
+            ->where('transaction_date', '>=', $budget->start_date)
+            ->when($budget->end_date, fn ($query) => $query->where('transaction_date', '<=', $budget->end_date))
+            ->when($categoryIds->isNotEmpty(), fn ($query) => $query->whereIn('category_id', $categoryIds))
+            ->sum('amount');
+
+        if ($categoryIds->isEmpty()) {
+            return (float) $directSpent;
+        }
+
+        $splitSpent = TransactionSplit::query()
+            ->join('transactions', 'transaction_splits.transaction_id', '=', 'transactions.id')
+            ->where('transactions.user_id', $userId)
+            ->where('transactions.type', 'expense')
+            ->where('transactions.transaction_date', '>=', $budget->start_date)
+            ->when($budget->end_date, fn ($query) => $query->where('transactions.transaction_date', '<=', $budget->end_date))
+            ->whereIn('transaction_splits.category_id', $categoryIds)
+            ->sum('transaction_splits.amount');
+
+        return (float) $directSpent + (float) $splitSpent;
     }
 }

@@ -15,6 +15,8 @@ class CategoryController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        Category::provisionDefaultsForUser($request->user());
+
         $categories = Category::query()
             ->forUser($request->user()->id)
             ->when($request->query('type'), fn ($q, $type) => $q->ofType($type))

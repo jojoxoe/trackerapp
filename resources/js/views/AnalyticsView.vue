@@ -106,9 +106,14 @@ async function loadTrend() {
 
 async function loadBreakdown() {
   breakdownLoading.value = true
-  const { data } = await api.get('/analytics/category-breakdown', { params: { type: breakdownType.value } })
-  breakdownItems.value = data.breakdown
-  breakdownLoading.value = false
+  try {
+    const { data } = await api.get('/analytics/category-breakdown', { params: { type: breakdownType.value } })
+    breakdownItems.value = data.breakdown
+  } catch {
+    breakdownItems.value = []
+  } finally {
+    breakdownLoading.value = false
+  }
 }
 
 async function loadComparison() {

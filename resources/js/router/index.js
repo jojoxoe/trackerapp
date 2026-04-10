@@ -66,6 +66,11 @@ const routes = [
         component: () => import('../views/AnalyticsView.vue'),
       },
       {
+        path: 'assistant',
+        name: 'assistant',
+        component: () => import('../views/AssistantView.vue'),
+      },
+      {
         path: 'notifications',
         name: 'notifications',
         component: () => import('../views/NotificationsView.vue'),

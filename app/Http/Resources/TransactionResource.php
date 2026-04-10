@@ -20,8 +20,10 @@ class TransactionResource extends JsonResource
             'receipt_path' => $this->receipt_path,
             'location' => $this->location,
             'is_recurring' => $this->is_recurring,
+            'is_split' => $this->whenLoaded('splits', fn () => $this->splits->isNotEmpty(), false),
             'category' => new CategoryResource($this->whenLoaded('category')),
             'payment_method' => new PaymentMethodResource($this->whenLoaded('paymentMethod')),
+            'splits' => TransactionSplitResource::collection($this->whenLoaded('splits')),
             'created_at' => $this->created_at,
         ];
     }

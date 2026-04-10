@@ -2,9 +2,8 @@
     "agents": [
         "copilot"
     ],
-    "guidelines": true,
-    "herd_mcp": false,
-    "mcp": true,
-    "nightwatch_mcp": false,
-    "sail": false
+    "skills": [
+        "laravel-best-practices",
+        "tailwindcss-development"
+    ]
 }

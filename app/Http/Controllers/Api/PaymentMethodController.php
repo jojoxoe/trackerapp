@@ -15,6 +15,8 @@ class PaymentMethodController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        PaymentMethod::provisionDefaultsForUser($request->user());
+
         $methods = PaymentMethod::query()
             ->where('user_id', $request->user()->id)
             ->orderBy('sort_order')

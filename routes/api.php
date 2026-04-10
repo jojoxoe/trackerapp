@@ -1,12 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\Auth\LoginController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\RegisterController;
-use App\Http\Controllers\Api\ActivityLogController;
-use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\BudgetController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\CurrencyController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExportController;
@@ -56,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('budgets', BudgetController::class);
 
     // Recurring Transactions
+    Route::get('/recurring-transactions/calendar', [RecurringTransactionController::class, 'calendar']);
     Route::apiResource('recurring-transactions', RecurringTransactionController::class)->except(['show']);
     Route::post('/recurring-transactions/{recurringTransaction}/toggle', [RecurringTransactionController::class, 'toggle']);
 
@@ -73,6 +75,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/analytics/monthly-trend', [AnalyticsController::class, 'monthlyTrend']);
     Route::get('/analytics/category-breakdown', [AnalyticsController::class, 'categoryBreakdown']);
     Route::get('/analytics/income-vs-expense', [AnalyticsController::class, 'incomeVsExpense']);
+
+    // AI Assistant
+    Route::get('/chatbot/context-summary', [ChatbotController::class, 'contextSummary']);
+    Route::get('/chatbot/history', [ChatbotController::class, 'history']);
+    Route::delete('/chatbot/history', [ChatbotController::class, 'clearHistory']);
+    Route::post('/chatbot/chat', [ChatbotController::class, 'chat'])->middleware('throttle:chatbot');
 
     // Export
     Route::get('/export/transactions', [ExportController::class, 'transactions']);

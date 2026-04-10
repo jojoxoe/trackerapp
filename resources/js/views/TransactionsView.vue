@@ -42,7 +42,7 @@
             </div>
             <div class="min-w-0">
               <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">{{ t.description }}</p>
-              <p class="text-xs text-zinc-400">{{ t.category?.name }} · {{ formatDate(t.transaction_date) }}</p>
+              <p class="text-xs text-zinc-400">{{ transactionCategoryLabel(t) }} · {{ formatDate(t.transaction_date) }}</p>
             </div>
           </div>
           <span :class="['text-sm font-semibold whitespace-nowrap ml-3', t.type === 'income' ? 'text-green-500' : 'text-red-500']">
@@ -73,10 +73,38 @@
         <AppInput v-model="form.description" label="Description" id="tx-desc" placeholder="What was it for?" required :error="formErrors.description" />
 
         <div class="grid grid-cols-2 gap-3">
-          <AppSelect v-model="form.category_id" label="Category" id="tx-cat" placeholder="Select">
-            <option value="">None</option>
-            <option v-for="c in filteredCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </AppSelect>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              <input v-model="form.is_split" type="checkbox" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100" />
+              Split across categories
+            </label>
+
+            <div v-if="form.is_split" class="space-y-2">
+              <div v-for="(split, index) in form.splits" :key="index" class="grid grid-cols-[1fr_110px_auto] gap-2 items-end">
+                <AppSelect v-model="split.category_id" :label="index === 0 ? 'Split Category' : ''" :id="`tx-split-cat-${index}`" placeholder="Select" :error="splitFieldError(index, 'category_id')">
+                  <option value="">None</option>
+                  <option v-for="c in filteredCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </AppSelect>
+                <AppInput v-model="split.amount" :label="index === 0 ? 'Split Amount' : ''" :id="`tx-split-amount-${index}`" type="number" placeholder="0.00" :error="splitFieldError(index, 'amount')" />
+                <AppButton variant="ghost" size="sm" @click="removeSplit(index)">Remove</AppButton>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <AppButton variant="secondary" size="sm" @click="addSplit">+ Add Split</AppButton>
+                <span :class="['text-xs font-medium', splitTotalMatches ? 'text-zinc-500 dark:text-zinc-400' : 'text-red-500']">
+                  {{ formatCurrency(splitTotal) }} / {{ formatCurrency(Number(form.amount || 0)) }}
+                </span>
+              </div>
+
+              <p v-if="formErrors.splits" class="text-sm text-red-500">{{ formErrors.splits }}</p>
+            </div>
+
+            <AppSelect v-else v-model="form.category_id" label="Category" id="tx-cat" placeholder="Select">
+              <option value="">None</option>
+              <option v-for="c in filteredCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </AppSelect>
+          </div>
+
           <AppSelect v-model="form.payment_method_id" label="Payment Method" id="tx-pm" placeholder="Select">
             <option value="">None</option>
             <option v-for="m in pmStore.methods" :key="m.id" :value="m.id">{{ m.name }}</option>
@@ -126,6 +154,11 @@ const deleting = ref(false)
 const formError = ref('')
 const formErrors = reactive({})
 
+const defaultSplit = () => ({
+  category_id: '',
+  amount: '',
+})
+
 const defaultForm = () => ({
   type: 'expense',
   amount: '',
@@ -135,6 +168,8 @@ const defaultForm = () => ({
   transaction_date: new Date().toISOString().slice(0, 10),
   notes: '',
   location: '',
+  is_split: false,
+  splits: [defaultSplit(), defaultSplit()],
 })
 
 const form = reactive(defaultForm())
@@ -145,9 +180,50 @@ const filteredCategories = computed(() => {
   return catStore.expenseCategories
 })
 
+const splitTotal = computed(() => {
+  return form.splits.reduce((total, split) => total + (parseFloat(split.amount || 0) || 0), 0)
+})
+
+const splitTotalMatches = computed(() => {
+  if (!form.is_split) return true
+
+  const transactionAmount = parseFloat(form.amount || 0) || 0
+
+  return Math.abs(splitTotal.value - transactionAmount) <= 0.009
+})
+
+function splitFieldError(index, field) {
+  return formErrors[`splits.${index}.${field}`] || ''
+}
+
+function addSplit() {
+  form.splits.push(defaultSplit())
+}
+
+function removeSplit(index) {
+  if (form.splits.length <= 2) {
+    return
+  }
+
+  form.splits.splice(index, 1)
+}
+
+function transactionCategoryLabel(transaction) {
+  if (transaction.is_split && Array.isArray(transaction.splits) && transaction.splits.length) {
+    const splitNames = transaction.splits
+      .map((split) => split.category?.name)
+      .filter(Boolean)
+
+    return splitNames.length ? `Split: ${splitNames.join(', ')}` : 'Split transaction'
+  }
+
+  return transaction.category?.name || 'Uncategorized'
+}
+
 function openForm(transaction = null) {
   formError.value = ''
   Object.keys(formErrors).forEach(k => delete formErrors[k])
+
   if (transaction) {
     editing.value = transaction
     Object.assign(form, {
@@ -159,6 +235,13 @@ function openForm(transaction = null) {
       transaction_date: transaction.transaction_date,
       notes: transaction.notes || '',
       location: transaction.location || '',
+      is_split: Boolean(transaction.is_split && transaction.splits?.length),
+      splits: transaction.is_split && transaction.splits?.length
+        ? transaction.splits.map((split) => ({
+            category_id: split.category?.id || '',
+            amount: split.amount,
+          }))
+        : [defaultSplit(), defaultSplit()],
     })
   } else {
     editing.value = null
@@ -170,16 +253,51 @@ function openForm(transaction = null) {
 async function handleSave() {
   formError.value = ''
   Object.keys(formErrors).forEach(k => delete formErrors[k])
+
+  const payload = {
+    ...form,
+    splits: form.splits.map((split) => ({
+      category_id: split.category_id,
+      amount: split.amount,
+    })),
+  }
+
+  if (payload.is_split) {
+    const validSplits = payload.splits.filter((split) => split.category_id && split.amount)
+
+    if (validSplits.length < 2) {
+      formError.value = 'Add at least two split categories.'
+      return
+    }
+
+    const splitAmount = validSplits.reduce((total, split) => total + (parseFloat(split.amount || 0) || 0), 0)
+    const totalAmount = parseFloat(payload.amount || 0) || 0
+
+    if (Math.abs(splitAmount - totalAmount) > 0.009) {
+      formErrors.splits = 'Split amounts must equal the transaction amount.'
+      return
+    }
+
+    payload.splits = validSplits
+    payload.category_id = ''
+  } else {
+    delete payload.splits
+  }
+
+  delete payload.is_split
+
   saving.value = true
+
   try {
-    const payload = { ...form }
     if (!payload.category_id) delete payload.category_id
     if (!payload.payment_method_id) delete payload.payment_method_id
+
     if (editing.value) {
       await store.updateTransaction(editing.value.id, payload)
     } else {
       await store.createTransaction(payload)
     }
+
     showForm.value = false
     store.fetchTransactions()
   } catch (e) {
