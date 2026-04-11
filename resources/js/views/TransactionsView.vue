@@ -117,10 +117,24 @@
       </form>
 
       <template #footer>
-        <AppButton v-if="editing" variant="danger" size="sm" @click="handleDelete" :loading="deleting">Delete</AppButton>
-        <div class="flex-1" />
-        <AppButton variant="secondary" @click="showForm = false">Cancel</AppButton>
-        <AppButton variant="primary" @click="handleSave" :loading="saving">{{ editing ? 'Update' : 'Save' }}</AppButton>
+        <div class="flex w-full items-center gap-2">
+          <AppButton v-if="editing" variant="danger" @click="handleDelete" :loading="deleting">Delete</AppButton>
+          <div class="ml-auto flex items-center gap-2">
+            <AppButton variant="secondary" @click="showForm = false">Cancel</AppButton>
+            <AppButton variant="primary" @click="handleSave" :loading="saving">{{ editing ? 'Update' : 'Save' }}</AppButton>
+          </div>
+        </div>
+      </template>
+    </AppModal>
+
+    <AppModal v-model="showDeleteConfirm" title="Delete Transaction" size="sm">
+      <p class="text-sm text-zinc-600 dark:text-zinc-400">
+        Are you sure you want to delete this transaction? This action cannot be undone.
+      </p>
+
+      <template #footer>
+        <AppButton variant="secondary" size="sm" :disabled="deleting" @click="showDeleteConfirm = false">Cancel</AppButton>
+        <AppButton variant="danger" size="sm" :loading="deleting" @click="confirmDelete">Delete</AppButton>
       </template>
     </AppModal>
   </div>
@@ -148,6 +162,7 @@ const catStore = useCategoryStore()
 const pmStore = usePaymentMethodStore()
 
 const showForm = ref(false)
+const showDeleteConfirm = ref(false)
 const editing = ref(null)
 const saving = ref(false)
 const deleting = ref(false)
@@ -222,6 +237,7 @@ function transactionCategoryLabel(transaction) {
 
 function openForm(transaction = null) {
   formError.value = ''
+  showDeleteConfirm.value = false
   Object.keys(formErrors).forEach(k => delete formErrors[k])
 
   if (transaction) {
@@ -313,11 +329,23 @@ async function handleSave() {
 }
 
 async function handleDelete() {
-  if (!editing.value) return
-  if (!confirm('Delete this transaction?')) return
+  if (!editing.value) {
+    return
+  }
+
+  showDeleteConfirm.value = true
+}
+
+async function confirmDelete() {
+  if (!editing.value) {
+    return
+  }
+
   deleting.value = true
+
   try {
     await store.deleteTransaction(editing.value.id)
+    showDeleteConfirm.value = false
     showForm.value = false
     store.fetchTransactions()
   } catch (e) {

@@ -74,7 +74,7 @@
       </template>
     </AppModal>
 
-    <ChatAssistantPanel />
+    <ChatAssistantPanel v-if="route.name !== 'assistant'" />
   </div>
 </template>
 

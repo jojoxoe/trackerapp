@@ -37,7 +37,7 @@
         <div v-else class="mt-3 text-sm text-zinc-400">No summary available yet.</div>
       </section>
 
-      <section class="overflow-hidden rounded-2xl border border-zinc-700/70 bg-zinc-900/95 text-zinc-100 shadow-2xl shadow-black/20">
+      <section class="overflow-hidden rounded-2xl border border-zinc-700/70 bg-zinc-900/95 text-zinc-100 shadow-2xl shadow-black/20 lg:mr-16">
         <header class="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
           <h3 class="text-sm font-semibold tracking-wide">Chat</h3>
           <AppButton size="sm" variant="secondary" @click="handleClearConversation">Clear</AppButton>
@@ -94,8 +94,8 @@
                 <li v-for="(alert, index) in message.alerts" :key="index">! {{ alert }}</li>
               </ul>
 
-              <p v-if="message.role === 'assistant' && message.source === 'gemini' && message.model" class="mt-2 text-[10px] text-zinc-500">
-                Powered by {{ message.model }}
+              <p v-if="message.role === 'assistant'" class="mt-2 text-[10px] text-zinc-500">
+                Powered by Smart Expense Tracker
               </p>
             </div>
           </div>

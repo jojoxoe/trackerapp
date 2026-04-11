@@ -10,8 +10,9 @@
     >
       <section
         v-if="isOpen"
-        class="mb-3 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-zinc-700/70 bg-zinc-900/95 text-zinc-100 shadow-2xl shadow-black/40 backdrop-blur"
+        class="calculator-panel mb-3 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-zinc-700/70 bg-zinc-900/95 text-zinc-100 shadow-2xl shadow-black/40 backdrop-blur"
         aria-label="Mini calculator"
+        @dblclick.prevent
       >
         <header class="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
           <p class="text-sm font-semibold tracking-wide">Mini Calculator</p>
@@ -75,8 +76,9 @@
     <button
       v-show="!chatPanelOpen"
       type="button"
-      class="group flex h-12 w-12 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-xl shadow-black/40 transition-all hover:scale-105 hover:bg-zinc-800"
+      class="calculator-toggle group flex h-12 w-12 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-xl shadow-black/40 transition-all hover:scale-105 hover:bg-zinc-800"
       @click="isOpen = !isOpen"
+      @dblclick.prevent
       aria-label="Toggle mini calculator"
     >
       <AppIcon name="calculator" :size="20" class="transition-transform group-hover:rotate-6" />
@@ -413,3 +415,13 @@ function isVisible(element) {
   return element instanceof HTMLElement && element.isConnected && element.getClientRects().length > 0
 }
 </script>
+
+<style scoped>
+.calculator-panel button,
+.calculator-toggle {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+</style>
