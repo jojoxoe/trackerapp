@@ -72,13 +72,13 @@
 
         <AppInput v-model="form.description" label="Description" id="tx-desc" placeholder="What was it for?" required :error="formErrors.description" />
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-2">
-            <label class="flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              <input v-model="form.is_split" type="checkbox" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100" />
-              Split across categories
-            </label>
+        <label class="flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <input v-model="form.is_split" type="checkbox" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100" />
+          Split across categories
+        </label>
 
+        <div class="grid grid-cols-2 gap-3 items-start">
+          <div class="space-y-2">
             <div v-if="form.is_split" class="space-y-2">
               <div v-for="(split, index) in form.splits" :key="index" class="grid grid-cols-[1fr_110px_auto] gap-2 items-end">
                 <AppSelect v-model="split.category_id" :label="index === 0 ? 'Split Category' : ''" :id="`tx-split-cat-${index}`" placeholder="Select" :error="splitFieldError(index, 'category_id')">
